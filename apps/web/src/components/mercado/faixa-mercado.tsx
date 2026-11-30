@@ -19,12 +19,12 @@ export function FaixaMercado({ itens }: { itens: IndicadorMercado[] }) {
           Ver gráficos e explicações
         </Link>
       </div>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <ul className="grid grid-cols-2 overflow-hidden rounded-xl border bg-card sm:grid-cols-4">
         {itens.map((i) => (
-          <li key={i.serie}>
+          <li key={i.serie} className="shadow-[1px_0_0_var(--border),0_1px_0_var(--border)]">
             <Link
               href={`/mercado?serie=${i.serie}`}
-              className="grid gap-1 rounded-xl border bg-card p-4 transition-colors hover:border-azul focus-visible:border-azul"
+              className="grid h-full gap-1 bg-card p-4 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-offset-[-2px]"
             >
               <span className="text-sm text-muted-foreground">{i.nome}</span>
               <span className="font-display text-xl font-semibold tracking-tight tabular-nums">{formatarIndicador(i.valor, i.unidade)}</span>

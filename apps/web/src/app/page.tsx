@@ -1,4 +1,4 @@
-import { BarChart3, Bell, Briefcase, Calculator, CandlestickChart, Coins, Filter, FlaskConical, GitCompareArrows, Lightbulb, Scale, Star } from "lucide-react";
+import { BarChart3, Bell, Check, Briefcase, Calculator, CandlestickChart, Coins, Filter, FlaskConical, GitCompareArrows, Lightbulb, Scale, Star } from "lucide-react";
 import Link from "next/link";
 
 import { BuscaGlobal } from "@/components/busca-global";
@@ -15,6 +15,8 @@ import { cn } from "@/lib/utils";
 export const revalidate = 300;
 
 const EXEMPLOS = ["PETR4", "VALE3", "ITUB4", "HGLG11", "BOVA11"];
+
+const CONTA = ["Carteira com preço médio, proventos e imposto", "Watchlist dos ativos que você segue", "Alertas no celular ou no WhatsApp"];
 
 type Item = { titulo: string; descricao: string; icone: React.ReactNode; href?: string };
 
@@ -105,24 +107,31 @@ function LinhaFuncionalidade({ item }: { item: Item }) {
 export default async function Inicio() {
   const [destaques, sinais, ibov, indicadores] = await Promise.all([lerDestaques(), lerSinais(), lerIbovespa(), lerIndicadores()]);
   const faixa = destaques ? [...destaques.altas, ...destaques.baixas] : [];
-  const temPainel = Boolean((ibov && ibov.pontos.length > 1) || faixa.length > 0);
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-20">
-      <section className={cn("grid grid-cols-[minmax(0,1fr)] items-center gap-10 pt-6 sm:pt-12", temPainel && "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]")}>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-          <h1 className="max-w-xl text-4xl font-semibold leading-[1.05] tracking-tight sm:text-6xl">Entenda os ativos da B3 antes de investir</h1>
-          <p className="max-w-lg text-lg text-muted-foreground">
-            Gráficos, indicadores técnicos, fundamentos e proventos de ações, FIIs, ETFs e BDRs, atualizados todo fim de pregão.
-          </p>
-          <BuscaGlobal variante="hero" />
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-muted-foreground">Comece por</span>
-            {EXEMPLOS.map((t) => (
-              <Link key={t} href={`/ativo/${t}`} className="rounded-md border bg-card px-2.5 py-1 font-medium transition-colors hover:border-azul hover:text-azul">
-                {t}
-              </Link>
-            ))}
+      <section aria-labelledby="titulo-inicio" className="grid grid-cols-[minmax(0,1fr)] gap-10 pt-4 sm:pt-10">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-end gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+          <h1
+            id="titulo-inicio"
+            className="max-w-3xl text-[2.6rem] font-semibold leading-[1.02] tracking-[-0.03em] sm:text-7xl"
+          >
+            Entenda os ativos da B3 antes de investir
+          </h1>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:pb-2">
+            <p className="max-w-md text-lg leading-relaxed text-muted-foreground">
+              Gráficos, indicadores técnicos, fundamentos e proventos de ações, FIIs, ETFs e BDRs, atualizados todo fim de pregão. Grátis e sem
+              recomendação de compra ou venda.
+            </p>
+            <BuscaGlobal variante="hero" />
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-muted-foreground">Comece por</span>
+              {EXEMPLOS.map((t) => (
+                <Link key={t} href={`/ativo/${t}`} className="rounded-md border border-input px-2.5 py-1 font-medium tabular-nums transition-colors hover:border-azul hover:text-azul">
+                  {t}
+                </Link>
+              ))}
+            </div>
           </div>
         </div>
         {ibov && ibov.pontos.length > 1 ? (
@@ -133,7 +142,7 @@ export default async function Inicio() {
       </section>
 
       {faixa.length > 0 && (
-        <section aria-label="Maiores altas e baixas do último pregão" className="-my-8 overflow-hidden rounded-xl border bg-card py-3.5">
+        <section aria-label="Maiores altas e baixas do último pregão" className="-mt-14 border-y py-3">
           <Marquee>
             {faixa.map((d) => (
               <ItemFaixa key={d.ticker} d={d} />
@@ -170,16 +179,32 @@ export default async function Inicio() {
         </div>
       </section>
 
-      <section className="grid items-center gap-6 rounded-2xl bg-safira px-6 py-12 text-white sm:px-12 md:grid-cols-[1fr_auto]">
-        <div className="grid gap-2">
-          <h2 className="text-3xl font-semibold tracking-tight">Crie sua conta grátis</h2>
-          <p className="max-w-lg text-white">Guarde sua carteira, sua watchlist e seus alertas, e acesse de qualquer aparelho.</p>
+      <section
+        aria-labelledby="titulo-conta"
+        className="relative grid items-center gap-8 overflow-hidden rounded-2xl border bg-card px-6 py-10 sm:px-10 lg:grid-cols-[minmax(0,1fr)_auto]"
+      >
+        <span className="absolute inset-x-0 top-0 h-0.5 bg-safira" aria-hidden />
+        <div className="grid gap-5">
+          <div className="grid gap-2">
+            <h2 id="titulo-conta" className="text-3xl font-semibold tracking-tight">
+              Crie sua conta grátis
+            </h2>
+            <p className="max-w-lg text-muted-foreground">Guarde o que você acompanha e acesse de qualquer aparelho.</p>
+          </div>
+          <ul className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-3">
+            {CONTA.map((c) => (
+              <li key={c} className="flex items-start gap-2">
+                <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-azul" />
+                {c}
+              </li>
+            ))}
+          </ul>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button asChild size="lg" className="bg-giz text-tinta hover:bg-white">
+          <Button asChild size="lg">
             <Link href="/cadastro">Criar conta</Link>
           </Button>
-          <Button asChild size="lg" variant="ghost" className="border border-white/70 text-white hover:bg-white/10 hover:text-white">
+          <Button asChild size="lg" variant="outline">
             <Link href="/entrar">Já tenho conta</Link>
           </Button>
         </div>
