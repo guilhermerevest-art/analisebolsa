@@ -21,7 +21,8 @@ export const viewport: Viewport = {
 };
 
 const RODAPE = [
-  { titulo: "Analisar", links: [["Mercado", "/mercado"], ["Screener", "/screener"], ["Comparar ativos", "/comparar"], ["Backtest", "/backtest"], ["Simulador", "/simulador"], ["Calculadora de posição", "/posicao"], ["Glossário", "/glossario"]] },
+  { titulo: "Analisar", links: [["Mercado", "/mercado"], ["Screener", "/screener"], ["Comparar ativos", "/comparar"], ["Glossário", "/glossario"]] },
+  { titulo: "Testar e simular", links: [["Backtest", "/backtest"], ["Simulador de aportes", "/simulador"], ["Calculadora de posição", "/posicao"]] },
   { titulo: "Sua conta", links: [["Carteira", "/carteira"], ["Watchlist", "/watchlist"], ["Alertas", "/alertas"], ["Criar conta", "/cadastro"]] },
 ] as const;
 
@@ -39,8 +40,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main id="conteudo" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 scroll-mt-20 px-4 py-8 outline-none">
           {children}
         </main>
-        <footer className="mt-16 border-t bg-card">
-          <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-[1.5fr_1fr_1fr]">
+        <footer className="mt-24 border-t bg-card">
+          <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr]">
             <div className="grid content-start gap-3">
               <Link href="/" className="w-fit">
                 <Marca />
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <p className="max-w-xs text-sm text-muted-foreground">
                 Gráficos, indicadores e fundamentos dos ativos da B3, atualizados todo fim de pregão.
               </p>
+              <p className="max-w-xs text-xs text-muted-foreground">Cotações com atraso, coletadas depois do fechamento de Yahoo Finance e brapi.</p>
             </div>
             {RODAPE.map((g) => (
               <nav key={g.titulo} aria-label={g.titulo} className="grid content-start gap-2 text-sm">
