@@ -163,6 +163,9 @@ def exportar(conn: Connection, user_id: str) -> dict:
                 "WHERE user_id = :u ORDER BY carteira_id"
             )
         ],
+        "whatsapp": todos(
+            "SELECT numero, confirmado_em, criado_em FROM whatsapp_usuarios WHERE user_id = :u"
+        ),
         "alertas": listar(conn, user_id),
         "alertas_disparos": [dict(r) for r in disparos(conn, user_id, limite=10_000)],
     }

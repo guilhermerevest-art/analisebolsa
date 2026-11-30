@@ -4,12 +4,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
+import { CartaoWhatsApp } from "@/components/alertas/cartao-whatsapp";
 import { FormularioAlerta } from "@/components/alertas/formulario-alerta";
 import { Button } from "@/components/ui/button";
 import { alternarAlerta, excluirAlerta } from "@/lib/acoes-alertas";
 import { chamarApi } from "@/lib/api";
 import { formatarData } from "@/lib/formato";
-import type { Alertas } from "@/lib/tipos-api";
+import type { Alertas, WhatsApp } from "@/lib/tipos-api";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Alertas", robots: { index: false } };
@@ -19,10 +20,14 @@ type Props = { searchParams: Promise<{ ticker?: string }> };
 
 export default async function PaginaAlertas({ searchParams }: Props) {
   if (!(await auth())?.user) redirect("/entrar?voltar=/alertas");
-  const resp = await chamarApi("/v1/alertas", { cache: "no-store" });
+  const [resp, respWhats] = await Promise.all([
+    chamarApi("/v1/alertas", { cache: "no-store" }),
+    chamarApi("/v1/conta/whatsapp", { cache: "no-store" }),
+  ]);
   if (resp.status === 401) redirect("/entrar?voltar=/alertas");
   if (!resp.ok) throw new Error(`API ${resp.status} em /v1/alertas`);
   const dados = (await resp.json()) as Alertas;
+  const whatsapp: WhatsApp = respWhats.ok ? await respWhats.json() : { disponivel: false, numero: null, confirmado: false };
   const { ticker = "" } = await searchParams;
   const cheio = dados.ligados >= dados.limite;
 
@@ -31,9 +36,16 @@ export default async function PaginaAlertas({ searchParams }: Props) {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Alertas</h1>
         <p className="mt-1 max-w-2xl text-muted-foreground">
-          Avaliados no fim de cada pregão. Quando um alerta dispara, você recebe um e-mail no mesmo dia com tudo o que disparou.
+          Avaliados no fim de cada pregão. Quando um alerta dispara, você recebe uma mensagem no WhatsApp no mesmo dia com tudo o que disparou.
         </p>
       </div>
+
+      <section aria-labelledby="titulo-whatsapp" className="grid gap-3 rounded-lg border p-4">
+        <h2 id="titulo-whatsapp" className="font-semibold">
+          WhatsApp
+        </h2>
+        <CartaoWhatsApp status={whatsapp} />
+      </section>
 
       <section aria-labelledby="titulo-novo" className="grid gap-3 rounded-lg border p-4">
         <h2 id="titulo-novo" className="font-semibold">
@@ -102,7 +114,7 @@ export default async function PaginaAlertas({ searchParams }: Props) {
             {dados.disparos.map((d) => (
               <li key={`${d.alerta_id}-${d.data}`} className="flex flex-wrap justify-between gap-x-4">
                 <span>{d.texto}</span>
-                <span className="text-xs text-muted-foreground">{d.enviado_em ? "e-mail enviado" : "e-mail pendente"}</span>
+                <span className="text-xs text-muted-foreground">{d.enviado_em ? "enviado no WhatsApp" : "envio pendente"}</span>
               </li>
             ))}
           </ul>

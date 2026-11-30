@@ -58,22 +58,24 @@ variáveis de produção do projeto `analisebolsa-api` (`vercel env pull`) antes
 - O GitHub Actions só conecta por IPv4. Se o provedor do banco separar as strings, use no
   projeto da api a do pooler que aceita IPv4.
 
-### E-mail dos alertas (SMTP)
+### Alertas pelo WhatsApp (Evolution API)
 
-O EOD avalia os alertas e envia um e-mail por usuário. Sem SMTP configurado, os disparos
-ficam gravados e saem no primeiro EOD depois da configuração (até 7 dias). No projeto
-`analisebolsa-api`, crie como **encrypted**:
+O EOD avalia os alertas e manda uma mensagem de WhatsApp por usuário com número confirmado.
+O usuário cadastra o número em `/alertas` e confirma com um código de 6 dígitos que recebe
+no próprio WhatsApp (validade de 10 minutos, 1 pedido por minuto e até 5 por dia). Sem a
+Evolution configurada, o cadastro fica indisponível e os disparos ficam gravados até 7 dias.
 
-| Variável | Resend | Gmail |
-|---|---|---|
-| `SMTP_HOST` | `smtp.resend.com` | `smtp.gmail.com` |
-| `SMTP_PORT` | `587` | `587` |
-| `SMTP_USUARIO` | `resend` | o endereço do Gmail |
-| `EMAIL_REMETENTE` | um endereço do domínio verificado no Resend | o mesmo endereço do Gmail |
+No projeto `analisebolsa-api` da Vercel (a API envia o código; o worker, os alertas):
 
-A senha (`SMTP_SENHA`: a chave da API do Resend ou a senha de app do Gmail) vai como
-segredo `SMTP_SENHA` no GitHub, porque a Vercel não devolve variáveis sensitive. Para testar
-sem esperar o EOD: Actions → Worker → Run workflow com `modo=alertas`.
+| Variável | Exemplo |
+|---|---|
+| `EVOLUTION_URL` | `https://evolution.seu-servidor.com` |
+| `EVOLUTION_INSTANCIA` | o nome da instância conectada ao número do site |
+| `EVOLUTION_API_KEY` | a chave da instância (ou a global) |
+
+Se a Vercel guardar `EVOLUTION_API_KEY` como sensitive, crie também o segredo
+`EVOLUTION_API_KEY` no GitHub para o worker. Para testar sem esperar o EOD: Actions → Worker
+→ Run workflow com `modo=alertas`.
 
 ## 6. Migrations
 

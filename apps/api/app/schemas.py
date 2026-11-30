@@ -603,6 +603,12 @@ class Posicao(BaseModel):
     aviso: str
 
 
+class WhatsApp(BaseModel):
+    disponivel: bool = Field(description="O site tem o envio pelo WhatsApp configurado")
+    numero: str | None = Field(description="Número mascarado, ex.: +55 (11) •••••-5678")
+    confirmado: bool
+
+
 TipoAlerta = Literal["preco_acima", "preco_abaixo", "variacao_dia", "insight"]
 
 

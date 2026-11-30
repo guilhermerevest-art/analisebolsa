@@ -5,7 +5,6 @@ Os textos descrevem o que aconteceu, nunca uma ação.
 
 from dataclasses import dataclass
 from datetime import date
-from html import escape
 
 from dominio.formato import num
 
@@ -111,40 +110,25 @@ class Disparo:
     texto: str
 
 
-AVISO_EMAIL = "Conteúdo educacional. Não é recomendação de investimento."
+AVISO_MENSAGEM = "Conteúdo educacional. Não é recomendação de investimento."
+LIMITE_MENSAGEM = 3500  # o WhatsApp corta mensagens muito longas
 
 
-def compor_email(disparos: list[Disparo], site: str) -> tuple[str, str, str]:
-    """Assunto, texto e HTML do e-mail diário de um usuário."""
+def compor_mensagem(disparos: list[Disparo], site: str) -> str:
+    """Mensagem de WhatsApp com os alertas de um usuário no pregão (formatação do WhatsApp)."""
     site = site.rstrip("/")
     n = len(disparos)
-    assunto = (
-        f"analisebolsa: {disparos[0].texto.rstrip('.')}"
-        if n == 1
-        else f"analisebolsa: {n} alertas disparados"
+    cabecalho = (
+        "*analisebolsa*: alerta disparado" if n == 1 else f"*analisebolsa*: {n} alertas disparados"
     )
-    gerenciar = f"{site}/alertas"
-    linhas = [f"- {d.texto} {site}/ativo/{d.ticker}" for d in disparos]
-    texto = "\n".join(
-        [
-            "Alertas disparados no último pregão:",
-            "",
-            *linhas,
-            "",
-            f"Gerenciar alertas: {gerenciar}",
-            "",
-            AVISO_EMAIL,
-        ]
-    )
-    itens = "".join(
-        f'<li><a href="{escape(site)}/ativo/{escape(d.ticker)}">{escape(d.ticker)}</a>: '
-        f"{escape(d.texto)}</li>"
-        for d in disparos
-    )
-    html = (
-        "<p>Alertas disparados no último pregão:</p>"
-        f"<ul>{itens}</ul>"
-        f'<p><a href="{escape(gerenciar)}">Gerenciar alertas</a></p>'
-        f'<p style="color:#71717a;font-size:12px">{escape(AVISO_EMAIL)}</p>'
-    )
-    return assunto, texto, html
+    rodape = [f"Gerenciar alertas: {site}/alertas", "", f"_{AVISO_MENSAGEM}_"]
+    linhas: list[str] = []
+    tamanho = len(cabecalho) + sum(len(r) + 1 for r in rodape) + 40
+    for k, d in enumerate(disparos):
+        linha = f"• {d.texto}\n  {site}/ativo/{d.ticker}"
+        if tamanho + len(linha) > LIMITE_MENSAGEM:
+            linhas.append(f"• e mais {n - k} alertas na página de alertas.")
+            break
+        linhas.append(linha)
+        tamanho += len(linha) + 1
+    return "\n".join([cabecalho, "", *linhas, "", *rodape])

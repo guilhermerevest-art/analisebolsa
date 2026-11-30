@@ -13,12 +13,12 @@ from sqlalchemy import Engine
 
 from app.config import Settings, get_settings
 from app.db import get_engine
+from app.notificacao import Enviador, enviador_configurado
 from fontes.cadeia import CadeiaFontes, criar_cadeia
 from worker import repositorio as repo
 from worker.alertas import processar_alertas
 from worker.analise import atualizar_analise
 from worker.indices import atualizar_indices, buscadores
-from worker.notificacao import Enviador, enviador_configurado
 from worker.processamento import (
     atualizar_fundamentos,
     processar_ativos,

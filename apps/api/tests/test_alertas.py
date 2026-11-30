@@ -1,18 +1,17 @@
 from datetime import date
 from decimal import Decimal
-from html import escape
 
 import pytest
 from sqlalchemy import text
 
 from dominio.alertas import (
-    AVISO_EMAIL,
+    AVISO_MENSAGEM,
     INSIGHTS_ALERTA,
     Disparo,
     Pregao,
     Regra,
     avaliar,
-    compor_email,
+    compor_mensagem,
     descrever,
 )
 from dominio.modelos import AtivoInfo, Candle
@@ -60,13 +59,19 @@ def test_insight_do_dia():
     assert avaliar(r, p(10, 9, {"volume_anormal"})) is None
 
 
-def test_email_agrupado_com_links():
-    ds = [Disparo("PETR4", D, "PETR4 fechou acima de R$ 40,00."), Disparo("VALE3", D, "VALE3 <x>")]
-    assunto, corpo, html = compor_email(ds, "https://site.com/")
-    assert assunto == "analisebolsa: 2 alertas disparados"
-    assert "https://site.com/ativo/PETR4" in corpo and "https://site.com/alertas" in corpo
-    assert "VALE3 &lt;x&gt;" in html and "<x>" not in html
-    assert compor_email(ds[:1], "https://s")[0] == "analisebolsa: PETR4 fechou acima de R$ 40,00"
+def test_mensagem_agrupada_com_links():
+    ds = [Disparo("PETR4", D, "PETR4 fechou acima de R$ 40,00."), Disparo("VALE3", D, "VALE3 x.")]
+    msg = compor_mensagem(ds, "https://site.com/")
+    assert msg.startswith("*analisebolsa*: 2 alertas disparados")
+    assert "• PETR4 fechou acima de R$ 40,00.\n  https://site.com/ativo/PETR4" in msg
+    assert "https://site.com/alertas" in msg and AVISO_MENSAGEM in msg
+    assert compor_mensagem(ds[:1], "https://s").startswith("*analisebolsa*: alerta disparado")
+
+
+def test_mensagem_longa_e_cortada():
+    ds = [Disparo(f"AB{i:02d}3", D, "x" * 200) for i in range(40)]
+    msg = compor_mensagem(ds, "https://s")
+    assert len(msg) <= 3600 and "e mais" in msg and AVISO_MENSAGEM in msg
 
 
 def test_textos_sem_linguagem_de_recomendacao():
@@ -83,8 +88,9 @@ def test_textos_sem_linguagem_de_recomendacao():
             avaliar(regra, pregao if regra.tipo != "preco_abaixo" else p(1, 500)),
         ]
     # O aviso padrão ("Não é recomendação...") é o único uso permitido da palavra.
-    email = compor_email([Disparo("PETR4", D, "x")], "https://s")
-    textos += [t.replace(AVISO_EMAIL, "").replace(escape(AVISO_EMAIL), "") for t in email]
+    textos.append(
+        compor_mensagem([Disparo("PETR4", D, "x")], "https://s").replace(AVISO_MENSAGEM, "")
+    )
     assert None not in textos
     for t in textos:
         assert not PROIBIDAS.search(t), t
@@ -94,10 +100,10 @@ class EnviadorFalso:
     def __init__(self, falhar_para=()):
         self.enviados, self.falhar_para = [], set(falhar_para)
 
-    def enviar(self, para, assunto, texto, html):
-        if para in self.falhar_para:
-            raise OSError("smtp fora")
-        self.enviados.append((para, assunto))
+    def enviar(self, numero, texto):
+        if numero in self.falhar_para:
+            raise OSError("whatsapp fora")
+        self.enviados.append((numero, texto))
 
 
 def preparar(db):
@@ -114,13 +120,24 @@ def preparar(db):
             ],
         )
         conn.execute(
-            text("INSERT INTO users (id, email) VALUES ('u1','a@x.com'), ('u2','b@x.com')")
+            text(
+                "INSERT INTO users (id, email) VALUES ('u1','a@x.com'), ('u2','b@x.com'),"
+                "('u3','c@x.com')"
+            )
+        )
+        # u3 tem número sem confirmar: nunca recebe.
+        conn.execute(
+            text(
+                "INSERT INTO whatsapp_usuarios (user_id, numero, confirmado_em) VALUES "
+                "('u1','5511911111111', now()), ('u2','5511922222222', now()),"
+                "('u3','5511933333333', NULL)"
+            )
         )
         conn.execute(
             text(
                 "INSERT INTO alertas (user_id, ativo_id, tipo, parametro) VALUES "
                 "('u1', :a, 'preco_acima', 40), ('u2', :a, 'variacao_dia', 2),"
-                "('u2', :a, 'preco_abaixo', 10)"
+                "('u2', :a, 'preco_abaixo', 10), ('u3', :a, 'preco_acima', 40)"
             ),
             {"a": aid},
         )
@@ -129,7 +146,7 @@ def preparar(db):
 @pytest.mark.db
 def test_avalia_grava_e_nao_repete(db):
     preparar(db)
-    assert avaliar_alertas(db) == 2
+    assert avaliar_alertas(db) == 3
     assert avaliar_alertas(db) == 0  # mesmo pregão
     with db.connect() as conn:
         textos = conn.execute(text("SELECT texto FROM alertas_disparos ORDER BY alerta_id")).all()
@@ -137,15 +154,15 @@ def test_avalia_grava_e_nao_repete(db):
 
 
 @pytest.mark.db
-def test_envio_um_email_por_usuario_e_reenvio_do_que_falhou(db):
+def test_envio_uma_mensagem_por_usuario_e_reenvio_do_que_falhou(db):
     preparar(db)
     avaliar_alertas(db)
-    assert enviar_pendentes(db, None, "https://s")["pendentes"] == 2  # sem SMTP: guarda
+    assert enviar_pendentes(db, None, "https://s")["pendentes"] == 2  # sem Evolution: guarda
 
-    falso = EnviadorFalso(falhar_para={"b@x.com"})
+    falso = EnviadorFalso(falhar_para={"5511922222222"})
     res = enviar_pendentes(db, falso, "https://s")
     assert res == {"enviados": 1, "falhas": 1, "pendentes": 2}
-    assert falso.enviados[0][0] == "a@x.com"
+    assert falso.enviados[0][0] == "5511911111111"
 
     falso = EnviadorFalso()
     assert processar_alertas(db, falso, "https://s") == {
@@ -154,5 +171,5 @@ def test_envio_um_email_por_usuario_e_reenvio_do_que_falhou(db):
         "falhas": 0,
         "pendentes": 1,
     }
-    assert [e[0] for e in falso.enviados] == ["b@x.com"]
+    assert [e[0] for e in falso.enviados] == ["5511922222222"]
     assert enviar_pendentes(db, falso, "https://s") == {"enviados": 0, "pendentes": 0}

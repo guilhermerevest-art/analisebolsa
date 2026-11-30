@@ -1,4 +1,4 @@
-"""Alertas no fim do EOD: avalia, grava os disparos e envia um e-mail por usuário.
+"""Alertas no fim do EOD: avalia, grava os disparos e envia uma mensagem de WhatsApp por usuário.
 
 `python -m worker.alertas` roda as duas partes sozinho (modo `alertas` do workflow Worker).
 Falha no envio não derruba o job: o disparo fica com `enviado_em` nulo e volta no próximo EOD
@@ -13,8 +13,8 @@ from sqlalchemy import Engine, text
 
 from app.config import get_settings
 from app.db import get_engine
-from dominio.alertas import Disparo, Pregao, Regra, avaliar, compor_email
-from worker.notificacao import Enviador, enviador_configurado
+from app.notificacao import Enviador, enviador_configurado
+from dominio.alertas import Disparo, Pregao, Regra, avaliar, compor_mensagem
 
 log = logging.getLogger("worker.alertas")
 DIAS_REENVIO = 7
@@ -74,14 +74,14 @@ def avaliar_alertas(engine: Engine) -> int:
 
 
 SQL_PENDENTES = f"""
-SELECT d.alerta_id, d.data, d.texto, a.ticker, u.id AS user_id, u.email
+SELECT d.alerta_id, d.data, d.texto, a.ticker, w.user_id, w.numero
 FROM alertas_disparos d
 JOIN alertas al USING (alerta_id)
 JOIN ativos a ON a.ativo_id = al.ativo_id
-JOIN users u ON u.id = al.user_id
-WHERE d.enviado_em IS NULL AND u.email IS NOT NULL
+JOIN whatsapp_usuarios w ON w.user_id = al.user_id
+WHERE d.enviado_em IS NULL AND w.confirmado_em IS NOT NULL
   AND d.data >= current_date - {DIAS_REENVIO}
-ORDER BY u.id, d.data, a.ticker
+ORDER BY w.user_id, d.data, a.ticker
 """
 
 
@@ -91,17 +91,15 @@ def enviar_pendentes(engine: Engine, enviador: Enviador | None, site: str) -> di
     if not pendentes:
         return {"enviados": 0, "pendentes": 0}
     if enviador is None:
-        log.warning("alertas: SMTP não configurado; %d disparos aguardando envio", len(pendentes))
-        return {"enviados": 0, "pendentes": len(pendentes), "smtp": "não configurado"}
+        log.warning("alertas: WhatsApp não configurado; %d disparos aguardando", len(pendentes))
+        return {"enviados": 0, "pendentes": len(pendentes), "whatsapp": "não configurado"}
 
     enviados = falhas = 0
     for _, grupo in groupby(pendentes, key=lambda r: r["user_id"]):
         linhas = list(grupo)
-        assunto, corpo, html = compor_email(
-            [Disparo(r["ticker"], r["data"], r["texto"]) for r in linhas], site
-        )
+        texto = compor_mensagem([Disparo(r["ticker"], r["data"], r["texto"]) for r in linhas], site)
         try:
-            enviador.enviar(linhas[0]["email"], assunto, corpo, html)
+            enviador.enviar(linhas[0]["numero"], texto)
         except Exception:  # um usuário com problema não impede os outros
             log.exception("alertas: falha ao enviar para um usuário")
             falhas += 1

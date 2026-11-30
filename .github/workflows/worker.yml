@@ -38,7 +38,7 @@ jobs:
         with:
           token: ${{ secrets.VERCEL_TOKEN }}
           database_url: ${{ secrets.DATABASE_URL }}
-          smtp_senha: ${{ secrets.SMTP_SENHA }}
+          evolution_api_key: ${{ secrets.EVOLUTION_API_KEY }}
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
